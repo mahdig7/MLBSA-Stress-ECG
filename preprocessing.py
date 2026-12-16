@@ -25,7 +25,7 @@ Pipeline per recording (steps 1–4 are imported from acquisition.py)
     4. read_game_log        task names + performance (two log formats supported)
     5. process_ecg          band-pass + notch → R-peaks → signal quality
     6. clean_rr             drop implausible / ectopic RR intervals
-    7. process_gsr          ADC → skin conductance (µS) → tonic / phasic → SCR peaks
+    7. process_gsr          inverted ADC counts → low-pass → tonic / phasic → SCR peaks
     8. artifact_mask        ADC clipping + manual marks (e.g. a cough)
     9. block_features       HR, HRV, SCL, SCR per block
    10. normalise            change relative to the first rest block (within person)
@@ -67,9 +67,8 @@ ECG_MIN_KEPT_PCT = 80       # below this share of plausible RR intervals the who
                             # unusable (no clear QRS, e.g. poor electrode contact): nk.ecg_quality
                             # alone can still look high on pure noise
 
-GSR_CAL = 2048              # Grove GSR calibration point for a 12-bit ADC (ask Mahdi!)
-                            # SCL / SCR features are in µS, or in inverted ADC counts when the
-                            # formula is not valid for a recording (column gsr_unit says which)
+GSR_UNIT = "inverted_ADC"   # the GSR module is not calibrated, so there is no conversion to µS:
+                            # ADC_MAX − raw, higher = more sweat; compare only within a person
 
 # Time ranges to exclude by hand: recording name → [(start_s, end_s, reason)]
 MANUAL_MARKS: dict[str, list[tuple[float, float, str]]] = {
@@ -121,23 +120,18 @@ def clean_rr(rpeaks: np.ndarray, t: np.ndarray, bad: np.ndarray) -> pd.DataFrame
 
 # ----------------------------------------------------------------------- 7. GSR
 def process_gsr(gsr_raw: np.ndarray) -> dict:
-    """ADC → skin conductance (µS) → tonic (SCL) + phasic (SCR).
+    """Inverted ADC counts → tonic (SCL) + phasic (SCR).
 
-    The Grove GSR module measures RESISTANCE (raw value goes DOWN with sweat).
-    Seeed's formula for 12 bit: R = (4096 + 2x)·10000 / (GSR_CAL − x) Ω; conductance = 1/R.
-    The formula only works while the raw value stays below GSR_CAL. If a recording goes above
-    it, the module was calibrated differently, so we fall back to the inverted raw value
-    (ADC_MAX − x): same direction (up = more sweat), but no physical unit. 'unit' says which.
+    The Grove GSR module measures RESISTANCE, so the raw value goes DOWN with sweat.
+    ADC_MAX − x turns it around (up = more sweat) and changes nothing else. Our module has no
+    calibration value, so the result has no physical unit (no µS), and absolute levels must
+    not be compared between people – use the *_d and *_z columns.
     """
-    if gsr_raw.max() < GSR_CAL - 1:
-        resistance = (4096 + 2 * gsr_raw) * 10000 / (GSR_CAL - gsr_raw)
-        us, unit = 1e6 / resistance, "uS"
-    else:
-        us, unit = ADC_MAX - gsr_raw, "inverted_ADC"
-    clean = nk.eda_clean(us, sampling_rate=FS, method="neurokit")   # 3 Hz low-pass
+    adc = ADC_MAX - gsr_raw
+    clean = nk.eda_clean(adc, sampling_rate=FS, method="neurokit")   # 3 Hz low-pass
     parts = nk.eda_phasic(clean, sampling_rate=FS, method="highpass")
     _, scr = nk.eda_peaks(parts["EDA_Phasic"].to_numpy(), sampling_rate=FS)
-    return {"us": us, "unit": unit, "clean": clean, "tonic": parts["EDA_Tonic"].to_numpy(),
+    return {"adc": adc, "unit": GSR_UNIT, "clean": clean, "tonic": parts["EDA_Tonic"].to_numpy(),
             "phasic": parts["EDA_Phasic"].to_numpy(),
             "scr_peaks": np.asarray(scr["SCR_Peaks"], dtype=int),
             "scr_amp": np.asarray(scr["SCR_Amplitude"], dtype=float)}
@@ -267,7 +261,7 @@ def process_recording(bin_path: Path, out_dir: Path) -> tuple[pd.DataFrame, dict
                    "r_peaks": len(rpeaks), "rr_kept_pct": round(rr_kept_pct, 2), "ecg_usable": ecg_usable,
                    "ecg_excluded_pct": round(100 * ecg_bad.mean(), 3),
                    "gsr_unit": gsr["unit"],
-                   "gsr_range": f"{gsr['us'].min():.2f}–{gsr['us'].max():.2f}",
+                   "gsr_range": f"{gsr['adc'].min():.0f}–{gsr['adc'].max():.0f}",
                    "manual_marks": "; ".join(r for *_, r in MANUAL_MARKS.get(name, []))})
 
     feat = normalise(block_features(t, blocks, rr, quality, ecg_bad, gsr, gsr_bad))

@@ -80,8 +80,8 @@ To fetch a new recording, join the board's Wi-Fi and run `acquisition.py --downl
 Applies the same steps and parameters to every recording:
 
 - **ECG:** 0.5–40 Hz band-pass and 50 Hz notch filter, R-peak detection with NeuroKit2, and removal of implausible RR intervals. If less than 80 % of the RR intervals are plausible, no heart-rate features are reported for that recording.
-- **GSR:** conversion to skin conductance (µS), 3 Hz low-pass filter, and a split into tonic level and phasic responses. If a recording is outside the range of the conversion formula, inverted ADC counts are used instead. The `gsr_unit` column shows which.
-- **Features:** heart rate, SDNN, RMSSD, skin conductance level and responses for each 2-minute block, also relative to the participant's first rest.
+- **GSR:** the module is not calibrated, so values stay in ADC counts. They are inverted (4095 − raw, higher = more sweat), low-pass filtered at 3 Hz and split into a tonic level and phasic responses. Compare them only within one participant.
+- **Features:** heart rate, SDNN, RMSSD, skin response level and peaks for each 2-minute block, also relative to the participant's first rest.
 
 Results go to `data/processed/`: `features_all.csv`, `quality_report.csv`, `performance_all.csv`, and one folder per recording with the cleaned signals, RR intervals, features and a quality figure. A repeat run refreshes these outputs. Add `--only P02` to either script to process only recordings whose name starts with `P02`.
 
