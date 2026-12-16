@@ -1,6 +1,6 @@
 # MLBSA Stress ECG
 
-Milestone 2 for the TU Berlin BioSens project. An ESP32-S3 records ECG from an AD8232 and skin response from a Grove GSR sensor during rest and three browser games. The board saves paired samples in flash during recording. After the run, download the board's binary recording and the browser's game event CSV.
+An ESP32-S3 records ECG from an AD8232 and skin response from a Grove GSR sensor during rest and three browser games. The board saves paired samples in flash during recording. After the run, download the board's binary recording and the browser's game event CSV.
 
 ## Repository layout
 
