@@ -54,4 +54,4 @@ The screen checks ADC limit hits and agreement between two beat detectors. Heart
 
 ## Course hand-in
 
-The repository contains source code. Participant recordings, questionnaires, executed notebooks and generated results are kept in our private course storage. The report and presentation are separate course deliverables.
+The repository contains source code. Participant recordings, questionnaires, executed notebooks and generated results are kept in a private course storage. The report and presentation are separate course deliverables.
