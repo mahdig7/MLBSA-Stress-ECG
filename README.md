@@ -28,7 +28,7 @@ Choose **Pre-session questionnaire** before starting. The form can capture BPM w
 ### Reproduce a full pilot session
 
 1. Use the board with this firmware and open the pilot link above over its Wi-Fi. Opening the downloaded HTML directly starts the selected sequence immediately, even when connected to the board network.
-2. Use a fresh test code. Select **Two steps**, 10 seconds per arithmetic question and 3 seconds per Stroop word. For a common pilot setup choose arithmetic → Stroop → falling targets and **1 second per fall**. The page defaults to 1.8 seconds. Four sessions used 1 second and one used 1.8 seconds. Game order also varied.
+2. Use a fresh test code. Select **Two steps**, 10 seconds per arithmetic question and 3 seconds per Stroop word. For a common pilot setup choose arithmetic → Stroop → falling targets and **1 second per fall**. The page defaults to 1.8 seconds. Game order also varied.
 3. Check the preview and complete the pre-session form. Look for **Start games and recording**. If the button says **Start session**, you are in standalone mode.
 4. Click once. The board schedules the start 6 seconds ahead. Look for **ESP32 start confirmed** and a countdown. Keep the tab visible while Wi-Fi turns off. The countdown is outside the 12 minutes.
 5. The first 2 minutes are rest. Each of the three games lasts 2 minutes and follows its own 2-minute rest. After the last game, finish the post-session form, save the CSV and reconnect to the board for the binary file.
@@ -54,4 +54,4 @@ The screen checks ADC limit hits and agreement between two beat detectors. Heart
 
 ## Course hand-in
 
-The repository contains source code. Keep participant recordings, questionnaires, executed notebooks and generated results in private course storage. The report and presentation are separate course deliverables.
+The repository contains source code. We kept participant recordings, questionnaires, executed notebooks and generated results in our private course storage. The report and presentation are separate course deliverables.
