@@ -8,8 +8,8 @@ An ESP32-S3 records ECG from an AD8232 and skin response from a Grove GSR sensor
 | --- | --- |
 | `BioSens M2 Pilot/` | PlatformIO firmware, partition settings and build scripts |
 | `BioSens task session/triple_games.html` | Browser interface embedded in the firmware at build time |
-| `acquisition.py` | Imports the downloaded files, matches the session IDs, checks timing and exports the phase and timing tables |
-| `preprocessing.py` | Runs acquisition, filters and plots ECG, detects candidate beats, screens signal quality and compares games with the preceding rest |
+| `acquisition.py` | Reads the downloaded files (or fetches the recording from the board), matches the session IDs, checks timing, stores the metadata and draws a quick-look plot |
+| `preprocessing.py` | Filters ECG and GSR, detects R-peaks, screens signal quality and computes features for each rest and game block |
 | `requirements.txt` | Python analysis dependencies |
 
 ## Build the firmware
@@ -35,22 +35,57 @@ Choose **Pre-session questionnaire** before starting. The form can capture BPM w
 
 ## Run the analysis on the M2 pilot
 
-Use Python 3.12. Run these commands from the repository root in PowerShell.
+Use Python 3.12. Run these commands from the repository root.
+
+Windows (PowerShell):
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-For a local rerun, place the course group's existing private `inputs/` folder next to the scripts. It contains the original pilot pairs such as `P01.bin` and `P01.csv`, plus `session_notes.csv` with the participant codes, file hashes and session notes. The scripts use the hashes to verify the original files. Keep this folder in the approved local environment and out of Git.
-
-```powershell
+.\.venv\Scripts\python.exe acquisition.py
 .\.venv\Scripts\python.exe preprocessing.py
 ```
 
-Run `acquisition.py` with the same Python executable if you only want the import and timing checks. Generated game copies go in `games/`. Timing tables, processed segments and figures go in `results/`. A repeat run refreshes these outputs. The original inputs are read only.
+macOS or Linux:
 
-The screen checks ADC limit hits and agreement between two beat detectors. Heart-rate features are reported for candidate minutes that pass. The game labels describe the activities. GSR changes are reported in raw ADC counts, and survey ratings come from recorded answers.
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python acquisition.py
+.venv/bin/python preprocessing.py
+```
+
+### Input
+
+Place the course group's private recordings in `data/raw/`. Each session has two files that share the same name:
+
+| File | Content |
+| --- | --- |
+| `<participant>_<protocol>_<date>.bin` | Board recording, for example `P02_triple_2026-12-11.bin` |
+| `<participant>_<protocol>_<date>_game.csv` | Game log of the same session (optional) |
+
+Keep `data/` in the approved local environment and out of Git. The scripts never change the `.bin` and `.csv` files.
+
+### 1. `acquisition.py`
+
+Checks the sampling rate, timing jitter, lost samples and ADC limit hits, and compares the session IDs of the two files. It stops for a recording if the IDs differ. For each recording it writes:
+
+- `data/raw/<name>_meta.json` with participant code, date, sampling rate, channels, sensor placement, protocol phases and timing checks. Placement and notes in the `manual` part are filled in by hand and kept on a repeat run.
+- `data/processed/<name>/quicklook.png` with the raw ECG and GSR.
+
+To fetch a new recording, join the board's Wi-Fi and run `acquisition.py --download <name>`.
+
+### 2. `preprocessing.py`
+
+Applies the same steps and parameters to every recording:
+
+- **ECG:** 0.5–40 Hz band-pass and 50 Hz notch filter, R-peak detection with NeuroKit2, and removal of implausible RR intervals. If less than 80 % of the RR intervals are plausible, no heart-rate features are reported for that recording.
+- **GSR:** conversion to skin conductance (µS), 3 Hz low-pass filter, and a split into tonic level and phasic responses. If a recording is outside the range of the conversion formula, inverted ADC counts are used instead. The `gsr_unit` column shows which.
+- **Features:** heart rate, SDNN, RMSSD, skin conductance level and responses for each 2-minute block, also relative to the participant's first rest.
+
+Results go to `data/processed/`: `features_all.csv`, `quality_report.csv`, `performance_all.csv`, and one folder per recording with the cleaned signals, RR intervals, features and a quality figure. A repeat run refreshes these outputs. Add `--only P02` to either script to process only recordings whose name starts with `P02`.
+
+The game labels describe the activities. They are not a measurement of stress.
 
 ## Course hand-in
 

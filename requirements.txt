@@ -4,4 +4,5 @@ scipy==1.18.1
 matplotlib==3.11.2
 sleepecg==1.0.0
 wfdb==6.3.0
+neurokit2==0.3.0
 ipython
